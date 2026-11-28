@@ -12,7 +12,7 @@ if not API_KEY:
     raise ValueError("Missing GEMINI_API_KEY in .env file.")
 
 client = genai.Client(api_key=API_KEY)
-FALLBACK_MODELS = ["gemini-3.8-flash", "gemini-3.5-flash-lite"]
+FALLBACK_MODELS = ["gemini-3.5-flash-lite", "gemini-3.8-flash"]
 
 ORDERS_DB = {
     "A123": {
