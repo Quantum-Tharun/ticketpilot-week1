@@ -1,0 +1,59 @@
+[
+  {
+    "ticket_id": "SENS-01",
+    "subject": "Return opened monitor + refund processing time",
+    "top_k_1": {
+      "retrieved_chunks": [
+        "refund_policy.txt#chunk-2",
+        "refund_policy.txt#chunk-3"
+      ],
+      "draft_reply": "Category: shipping\nPolicy Sources: refund_policy.txt#chunk-2, refund_policy.txt#chunk-3\nDraft Reply: Hello Arjun,\n\nIf you return your opened $340 monitor due to buyer's remorse, a flat $7.99 return shipping fee will be deducted from your refund, along with a 10% restocking fee for opened high-value electronics priced above $250 without a hardware defect. \n\nOnce our warehouse receives and inspects the return, refunds are approved within 2 business days and take 5 to 7 business days to appear on your original payment method. Please let us know if you have any other questions!"
+    },
+    "top_k_3": {
+      "retrieved_chunks": [
+        "refund_policy.txt#chunk-3",
+        "refund_policy.txt#chunk-2",
+        "cancellation_policy.txt#chunk-2"
+      ],
+      "draft_reply": "Category: shipping\nPolicy Sources: refund_policy.txt#chunk-2, refund_policy.txt#chunk-3\nDraft Reply: Hello Arjun,\n\nThank you for reaching out. For a buyer's remorse return of an opened monitor priced above $250 (order A125), a flat $7.99 return shipping fee is deducted from the refund, along with a 10% restocking fee because the monitor has been opened without a hardware defect. \n\nOnce our warehouse receives and inspects the returned package, refunds are approved within 2 business days and take 5 to 7 business days to appear on your original payment method. \n\nBest regards,\nTicketPilot Support Team"
+    }
+  },
+  {
+    "ticket_id": "SENS-02",
+    "subject": "Cancel in-transit order or change address",
+    "top_k_1": {
+      "retrieved_chunks": [
+        "shipping_policy.txt#chunk-2"
+      ],
+      "draft_reply": "Category: shipping\nPolicy Sources: shipping_policy.txt#chunk-2\nDraft Reply: Hi Arjun, \n\nRegarding your order A123 for the Mechanical Keyboard, per our shipping policy, shipping addresses cannot be modified once an order leaves the Processing status, and orders in transit cannot be cancelled mid-shipment. \n\nIf your package gets lost in transit, you can open a lost-in-transit investigation if it has not arrived within 7 business days past its estimated delivery date. Once the courier confirms (up to 3 business days), we will ship a free replacement or issue a 100% refund. Alternatively, once the package is delivered to you, you are also eligible to return it for a refund within our 30-day window.\n\nBest regards,\nTicketPilot Support"
+    },
+    "top_k_3": {
+      "retrieved_chunks": [
+        "shipping_policy.txt#chunk-2",
+        "cancellation_policy.txt#chunk-1",
+        "cancellation_policy.txt#chunk-2"
+      ],
+      "draft_reply": "Category: shipping\nPolicy Sources: shipping_policy.txt#chunk-2, cancellation_policy.txt#chunk-1\nDraft Reply: Hello Arjun, \n\nThank you for reaching out. Regarding your order A123 (Mechanical Keyboard), here are the details based on our company policies:\n\n1. **Changing Address / Cancelling:** Because your order is already In Transit, shipping addresses cannot be modified once an order leaves the Processing status. Additionally, post-shipment orders cannot be cancelled directly while in the carrier's custody. You can either refuse delivery at the doorstep or accept the delivery and initiate a standard return within 30 days under our Refund Policy.\n2. **Lost in Transit:** If a package has not arrived within 7 business days past its estimated delivery date, you can open a lost-in-transit investigation. Following courier confirmation (up to 3 business days), we will ship a free replacement or issue a 100% refund.\n\nPlease let us know if you need assistance once the package arrives!\n\nBest regards,\nTicketPilot Support Team"
+    }
+  },
+  {
+    "ticket_id": "SENS-03",
+    "subject": "Liquid spill warranty vs return window",
+    "top_k_1": {
+      "retrieved_chunks": [
+        "refund_policy.txt#chunk-2"
+      ],
+      "draft_reply": "Category: shipping\nPolicy Sources: refund_policy.txt#chunk-2\nDraft Reply: Hello Priya, \n\nThank you for reaching out to us. Regarding your USB-C docking station (Order A124) delivered 2 days ago, our policy states that returned items must be in original condition with all accessories and packaging intact. Because accidental liquid spills (such as coffee damage) are considered accidental damage rather than a standard manufacturing defect or unopened/undamaged return condition, we cannot confirm specific warranty coverage for accidental liquid spills from our current policy documents. However, since you are within our 30-day return window, please feel free to contact support if you have any further questions about our return terms."
+    },
+    "top_k_3": {
+      "retrieved_chunks": [
+        "refund_policy.txt#chunk-2",
+        "warranty_policy.txt#chunk-1",
+        "shipping_policy.txt#chunk-2",
+        "cancellation_policy.txt#chunk-2",
+        "refund_policy.txt#chunk-1"
+      ],
+      "draft_reply": "Category: shipping\nPolicy Sources: warranty_policy.txt#chunk-1, refund_policy.txt#chunk-1, refund_policy.txt#chunk-2\nDraft Reply: Hello Priya, \n\nRegarding your USB-C dock (Order A124) delivered 2 days ago: Under our warranty policy, liquid spills and accidental damage are explicitly excluded from the 1-year hardware warranty, so water damage is not covered. \n\nRegarding returns, our refund policy states that items may be returned within 30 calendar days of delivery, but returned items must be in original condition with all accessories and packaging intact. Because the unit has suffered liquid damage from a coffee spill, it is not in its original condition and cannot be returned for a free replacement or refund. \n\nPlease let us know if you have any other questions."
+    }
+  }
+]

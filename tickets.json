@@ -82,5 +82,12 @@
     "order_id": "A125",
     "subject": "Cancel and refund my monitor order",
     "body": "Order A125 hasn't shipped yet. Can you check its shipping status and tell me if it's eligible for a refund?"
+  },
+  {
+    "ticket_id": "TKT-013",
+    "customer_email": "rohan.k@example.com",
+    "order_id": null,
+    "subject": "Price matching and crypto payment policy",
+    "body": "Do you offer a 15% student discount or price-match Amazon, and can I pay for my next order using Bitcoin?"
   }
 ]

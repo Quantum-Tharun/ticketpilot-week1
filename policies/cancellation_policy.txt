@@ -1,0 +1,10 @@
+TicketPilot Official Order Cancellation Policy
+
+1. Pre-Shipment Cancellations
+Orders currently in Processing status have not left our warehouse and are eligible for immediate, penalty-free cancellation. Once cancelled, any payment authorization is voided or refunded in full within 3 to 5 business days.
+
+2. Post-Shipment Cancellations
+Once an order moves to In Transit or Out for Delivery, it can no longer be cancelled because the package is in the carrier's custody. Customers who no longer want a shipped order should either refuse delivery at the doorstep or accept delivery and initiate a standard return within 30 days under our Refund Policy.
+
+3. Already Cancelled Orders
+Orders marked Cancelled with refund status Completed require no further action from the customer. Duplicate refund requests cannot be issued for already-refunded orders.

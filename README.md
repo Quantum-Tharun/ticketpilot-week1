@@ -1,17 +1,27 @@
 # TicketPilot — Support Ticket Triage Agent
 
-An autonomous Python customer support triage agent built with the **Google Gemini API (`google-genai`)** for the **SkillMe AI Engineer Virtual Internship**.
+An autonomous, policy-grounded Python customer support triage agent built with the **Google Gemini API (`google-genai`)** for the **SkillMe AI Engineer Virtual Internship**.
 
 ## Project Structure
 
 ```text
 ticketpilot-week1/
-├── main.py             # Week 1: Single & chained tool-calling LLM agent
-├── tools.py            # Week 2: Modular 5-tool registry, mock DBs, and Gemini schemas
-├── triage_agent.py     # Week 2: Multi-round triage loop, safety cap, and metrics report
-├── tickets.json        # Week 2: 12 sample support tickets across shipping, billing, bug, and escalation cases
-├── requirements.txt    # Python dependencies
-├── .gitignore          # Excludes .env, .vscode/, and Python cache files
+├── policies/                # Week 3: 5 company policy .txt documents
+│   ├── refund_policy.txt
+│   ├── shipping_policy.txt
+│   ├── cancellation_policy.txt
+│   ├── warranty_policy.txt
+│   └── escalation_policy.txt
+├── main.py                  # Week 1: Single & chained tool-calling LLM agent
+├── rag.py                   # Week 3: Policy chunker, SHA-256 vector cache, cosine search
+├── tools.py                 # Week 2 & 3: 6-tool registry (order/customer/refund/escalate/RAG)
+├── triage_agent.py          # Week 2 & 3: Multi-round agent loop, safety cap, sensitivity tests
+├── tickets.json             # 13 sample support tickets (including uncovered-policy edge case)
+├── embeddings_cache.json    # SHA-256 hash-keyed vector cache (avoids re-embedding on re-run)
+├── triage_results.json      # Structured output of the full ticket batch
+├── top_k_comparison.json    # Week 3 Stretch Goal: top_k=1 vs top_k=3 comparison results
+├── requirements.txt         # Python dependencies
+├── .gitignore               # Excludes .env, .vscode/, and Python cache files
 └── README.md
 ```
 
@@ -33,17 +43,9 @@ ticketpilot-week1/
 ---
 
 ## Week 1: Tool-Calling LLM Agent (`main.py`)
+- Built a manual tool-calling loop inspecting raw `function_call` payloads and execution outputs before generating final answers.
+- Implemented `lookup_order_status(order_id)` with honest negative handling (`Z999`) and the **Stretch Goal** `lookup_customer(email)` for 3-step multi-tool chaining.
 
-### What is a Tool Call?
-Instead of relying solely on pre-trained text generation (which leads to hallucinations on private order data), **tool calling (function calling)** allows an LLM to emit a structured JSON request specifying a local Python function and its arguments. The application executes that function against live data and returns the output to the model to synthesize a grounded final answer.
-
-### Features Implemented
-- **Explicit Tool-Calling Loop:** Disables automatic SDK execution to log raw `function_call` payloads and tool outputs at every step before generating the final response.
-- **Core Tool (`lookup_order_status`):** Queries order status, carrier, tracking ID, and delivery estimates, with honest negative handling for unknown IDs (`Z999`).
-- **Stretch Goal (`lookup_customer`):** Enables autonomous 3-step multi-tool chaining—resolving a customer's email to their order IDs and sequentially querying each order's status.
-- **Resilience & Security:** Includes automatic retry and model fallback (`gemini-3.5-flash-lite` → `gemini-3.8-flash`) plus strict `.env`/`.gitignore` secret hygiene.
-
-### Run Week 1
 ```bash
 python main.py
 ```
@@ -51,30 +53,29 @@ python main.py
 ---
 
 ## Week 2: Multi-Tool Triage Agent (`triage_agent.py`)
+- Upgraded TicketPilot into a multi-round autonomous triage loop over `tickets.json` with a 5-tool registry (`classify_ticket_category`, `lookup_order_status`, `lookup_customer`, `check_refund_eligibility`, and **Stretch Goal** `escalate_to_human`).
+- Added a deterministic **safety cap** (`MAX_TOOL_ROUNDS = 5`), prompt-tuning fixes for refund verification, and `ThreadPoolExecutor` concurrency with a thread-safe request pacer.
 
-Upgrades TicketPilot into a multi-round autonomous triage agent that reads support tickets from `tickets.json`, classifies them, calls the right combination of tools to gather context, and drafts grounded replies.
+---
 
-### Toolset (`tools.py`)
-| Tool | Purpose |
-| :--- | :--- |
-| `classify_ticket_category(text)` | Rule-based classifier returning `billing`, `shipping`, `bug`, or `other`. |
-| `lookup_order_status(order_id)` | Fetches shipping status, carrier, tracking ID, and delivery dates. |
-| `lookup_customer(email)` | Resolves a customer's email to their profile and associated order IDs. |
-| `check_refund_eligibility(order_id)` | Evaluates cancellation status and our 30-day return window. |
-| `escalate_to_human(reason)` *(Stretch Goal)* | Routes high-risk, fraud, legal, or B2B tickets to Tier-2 human support and tracks the escalation rate across the batch. |
+## Week 3: RAG for Policy-Grounded Replies (`rag.py` + `triage_agent.py`)
 
-### Multi-Round Tool-Calling Loop & Safety Cap
-- The agent runs a `for round_num in range(1, max_rounds + 1)` loop (`MAX_TOOL_ROUNDS = 5`), feeding each round's `function_response` back into conversation history until the model returns a final non-tool-call message.
-- Every tool call, argument payload, and tool output is logged to the console for full observability.
-- If a confusing or multi-hop ticket exceeds `max_rounds`, the agent logs `[WARNING] Safety cap reached` and exits cleanly (verified deterministically via `verify_safety_cap()`).
+Combines **Retrieval-Augmented Generation (RAG)** with the Week 2 tool-calling loop so every policy claim is grounded in real company documents and traceable to exact chunks.
 
-### Prompt & Tool-Description Tuning Fix
-- **Issue observed:** On refund inquiries mentioning an order ID (e.g., `TKT-002`, `TKT-012`), the agent initially called only `lookup_order_status` and guessed refund eligibility without checking the 30-day return rule.
-- **Fix applied:** Added an explicit rule in `SYSTEM_PROMPT` (*"Always check BOTH `lookup_order_status` AND `check_refund_eligibility` before replying about any refund, cancellation, or return"*) and tightened `check_refund_eligibility`'s schema description.
-- **Verified result:** Both tools are now called reliably before drafting refund responses.
+### Policy Knowledge Base & Vector Cache (`rag.py`)
+- **Documents (`policies/`):** 5 `.txt` files (`refund_policy.txt`, `shipping_policy.txt`, `cancellation_policy.txt`, `warranty_policy.txt`, `escalation_policy.txt`) split into 10 focused overlapping chunks via `chunk_text()`.
+- **Hash-Keyed Caching:** Every chunk is embedded once using Gemini embeddings and stored in `embeddings_cache.json` keyed by its **SHA-256 hash**. Re-running the agent achieves **10/10 cache hits (0 newly embedded)**.
+- **Agentic Retrieval Tool:** Exposed `search_policy_docs(query, top_k=3)` using pure-Python cosine similarity as a callable tool—so the model invokes retrieval only on policy-related tickets (`7/13` tickets in the batch) rather than as a rigid pre-step.
 
-### Run Week 2
+### Grounding, Citations & Honesty
+- Every drafted reply outputs a `Policy Sources:` line citing exact `filename#chunk-N` IDs (e.g., `refund_policy.txt#chunk-2, refund_policy.txt#chunk-3`).
+- On `TKT-013` (asking about student discounts, Amazon price-matching, and Bitcoin payments—none of which exist in the docs), the agent honestly replies that it **cannot confirm** those policies instead of fabricating rules.
+
+### Stretch Goal: `top_k=1` vs `top_k=3` Sensitivity Test (`top_k_comparison.json`)
+Evaluated 3 multi-policy tickets (`SENS-01`, `SENS-02`, `SENS-03`) at `top_k=1` vs `top_k=3`:
+- **Key Finding (`SENS-03` — Coffee spill warranty vs. 30-day return):** At `top_k=1`, retrieval returned only `refund_policy.txt#chunk-2` and missed `warranty_policy.txt#chunk-1`, forcing an incomplete answer. At `top_k=3`, the agent retrieved both the warranty liquid-spill exclusion and the original-condition return rule, producing a complete, accurate policy response.
+
+### Run Week 3
 ```bash
 python triage_agent.py
 ```
-Prints full per-ticket tool traces, outputs a summary report (including multi-tool usage and human escalation rate), runs the safety-cap verification test, and saves structured results to `triage_results.json`.

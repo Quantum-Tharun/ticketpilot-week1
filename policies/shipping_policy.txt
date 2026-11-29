@@ -1,0 +1,10 @@
+TicketPilot Official Shipping and Delivery Policy
+
+1. Carriers and Delivery Timelines
+We ship domestic orders through our primary logistics partners, BlueDart and Delhivery. Standard Shipping takes 3 to 5 business days after dispatch and is free on all orders over $50 (orders under $50 incur a $5.99 shipping charge). Express Shipping takes 1 to 2 business days for a flat fee of $14.99.
+
+2. Order Processing and Tracking
+In-stock orders remain in Processing status for 1 to 2 business days while packed at our fulfillment center. Once dispatched, the order status updates to In Transit and a tracking number is emailed to the customer. When the courier loads the package for final drop-off, the status changes to Out for Delivery.
+
+3. Delayed or Lost Packages
+If a package has not arrived within 7 business days past its estimated delivery date, customers can open a lost-in-transit investigation. After courier confirmation (up to 3 business days), TicketPilot will ship a free replacement or issue a 100% refund. Shipping addresses cannot be modified once an order leaves Processing status.

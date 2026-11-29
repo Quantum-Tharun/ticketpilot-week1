@@ -5,14 +5,14 @@
     "category": "shipping",
     "tools_called": [
       "classify_ticket_category",
-      "lookup_order_status",
-      "check_refund_eligibility"
+      "lookup_order_status"
     ],
-    "unique_tools_count": 3,
+    "used_rag": false,
+    "retrieved_chunks": [],
+    "unique_tools_count": 2,
     "escalated": false,
     "hit_safety_cap": false,
-    "draft_reply": "Category: shipping\nDraft Reply: Hi Arjun, your order A123 (Mechanical Keyboard) is currently in transit with BlueDart (Tracking # BD99812734) and is estimated to arrive by November 30, 2026. Let us know if you need anything else!",
-    "error": null
+    "draft_reply": "Category: shipping\nPolicy Sources: None\nDraft Reply: Hi Arjun, \n\nThank you for reaching out! I've checked the status of your order (A123) for the Mechanical Keyboard (Keychron K2). It is currently In Transit with BlueDart (Tracking Number: BD99812734) and is estimated to arrive on November 30, 2026. \n\nPlease let us know if you need any further assistance!\n\nBest regards,\nTicketPilot Support"
   },
   {
     "ticket_id": "TKT-002",
@@ -21,13 +21,19 @@
     "tools_called": [
       "classify_ticket_category",
       "lookup_order_status",
-      "check_refund_eligibility"
+      "check_refund_eligibility",
+      "search_policy_docs"
     ],
-    "unique_tools_count": 3,
+    "used_rag": true,
+    "retrieved_chunks": [
+      "refund_policy.txt#chunk-2",
+      "refund_policy.txt#chunk-3",
+      "cancellation_policy.txt#chunk-2"
+    ],
+    "unique_tools_count": 4,
     "escalated": false,
     "hit_safety_cap": false,
-    "draft_reply": "Category: billing\nDraft Reply: Hi Priya,\n\nI've checked your order (A124) for the USB-C Docking Station. Since it was delivered only 2 days ago, it is fully eligible for a return and refund under our 30-day policy. \n\nPlease let us know if you'd like to proceed, and we will send over the return shipping instructions right away!\n\nBest regards,\nTicketPilot Support Team",
-    "error": null
+    "draft_reply": "Category: billing\nPolicy Sources: refund_policy.txt#chunk-2, refund_policy.txt#chunk-3\nDraft Reply: Hi Priya,\n\nYes, you are well within our 30-day return window since your order was delivered 2 days ago. Because this is a buyer's remorse return (the item doesn't fit your desk setup), a flat $7.99 return shipping fee will be deducted from your refund. Once our warehouse receives and inspects the item, your refund will be approved within 2 business days and will take 5 to 7 business days to appear on your original payment method. \n\nPlease let us know if you'd like us to generate a return shipping label for you!"
   },
   {
     "ticket_id": "TKT-003",
@@ -36,13 +42,19 @@
     "tools_called": [
       "classify_ticket_category",
       "lookup_order_status",
-      "check_refund_eligibility"
+      "check_refund_eligibility",
+      "search_policy_docs"
     ],
-    "unique_tools_count": 3,
+    "used_rag": true,
+    "retrieved_chunks": [
+      "cancellation_policy.txt#chunk-1",
+      "cancellation_policy.txt#chunk-2",
+      "refund_policy.txt#chunk-3"
+    ],
+    "unique_tools_count": 4,
     "escalated": false,
     "hit_safety_cap": false,
-    "draft_reply": "Category: billing\nDraft Reply: Hi Rahul, I checked the status of order A126, and I can confirm that your cancellation was processed and the refund of $199.00 has already been completed. You don't need to request it again! Please allow a few business days for the funds to reflect in your account depending on your payment method.",
-    "error": null
+    "draft_reply": "Category: billing\nPolicy Sources: cancellation_policy.txt#chunk-2, cancellation_policy.txt#chunk-1\nDraft Reply: Hi Rahul, I've checked the status of order A126, and I can confirm that your cancellation and refund have already been processed and marked as completed. Per our policy, orders marked as cancelled with a completed refund status require no further action on your part, and no duplicate refund requests are needed. The funds should reflect in your account according to your original payment method's processing times. Let us know if you need any further assistance!"
   },
   {
     "ticket_id": "TKT-004",
@@ -51,13 +63,19 @@
     "tools_called": [
       "classify_ticket_category",
       "lookup_order_status",
-      "check_refund_eligibility"
+      "check_refund_eligibility",
+      "search_policy_docs"
     ],
-    "unique_tools_count": 3,
+    "used_rag": true,
+    "retrieved_chunks": [
+      "cancellation_policy.txt#chunk-2",
+      "refund_policy.txt#chunk-2",
+      "refund_policy.txt#chunk-1"
+    ],
+    "unique_tools_count": 4,
     "escalated": false,
     "hit_safety_cap": false,
-    "draft_reply": "Category: billing\nDraft Reply: Hello Vikram, thank you for reaching out. After checking your order A128, I see that the item was delivered 69 days ago, which exceeds our 30-day return policy window. Unfortunately, we are unable to process a refund for this order. Please let us know if there is anything else we can assist you with.",
-    "error": null
+    "draft_reply": "Category: billing\nPolicy Sources: refund_policy.txt#chunk-1\nDraft Reply: Hello Vikram, thank you for reaching out. According to our return policy, customers may request a return and full refund within 30 calendar days of the confirmed delivery date, and items delivered more than 30 days ago are strictly ineligible for return or refund. Since order A128 was delivered 69 days ago (in September), it is outside our 30-day return window and unfortunately cannot be accepted for a refund."
   },
   {
     "ticket_id": "TKT-005",
@@ -69,11 +87,12 @@
       "lookup_order_status",
       "lookup_order_status"
     ],
+    "used_rag": false,
+    "retrieved_chunks": [],
     "unique_tools_count": 3,
     "escalated": false,
     "hit_safety_cap": false,
-    "draft_reply": "Category: shipping\nDraft Reply: Hi Arjun, we found your account and two recent orders: Order A123 (Mechanical Keyboard) is currently \"In Transit\" via BlueDart with an estimated delivery of Nov 30, 2026. Order A125 (4K Monitor) is currently \"Processing\" with an estimated delivery of Dec 3, 2026. Let us know if you need any further help!",
-    "error": null
+    "draft_reply": "Category: shipping\nPolicy Sources: None\nDraft Reply: Hello Arjun,\n\nThanks for reaching out! We found two recent orders associated with your email address:\n\n1. **Order A123 (Mechanical Keyboard - Keychron K2)**: Currently **In Transit** via BlueDart (Tracking # BD99812734), with an estimated delivery date of November 30, 2026.\n2. **Order A125 (27-inch 4K IPS Monitor)**: Currently **Processing**, with carrier assignment pending and an estimated delivery date of December 3, 2026.\n\nPlease let us know if you have any other questions or need further assistance!"
   },
   {
     "ticket_id": "TKT-006",
@@ -82,13 +101,19 @@
     "tools_called": [
       "classify_ticket_category",
       "lookup_order_status",
-      "check_refund_eligibility"
+      "check_refund_eligibility",
+      "search_policy_docs"
     ],
-    "unique_tools_count": 3,
+    "used_rag": true,
+    "retrieved_chunks": [
+      "refund_policy.txt#chunk-2",
+      "cancellation_policy.txt#chunk-2",
+      "refund_policy.txt#chunk-1"
+    ],
+    "unique_tools_count": 4,
     "escalated": false,
     "hit_safety_cap": false,
-    "draft_reply": "Category: shipping\nDraft Reply: Hi Sneha, good news! Order A127 (Ergonomic Laptop Stand) is currently Out for Delivery with BlueDart and is expected to arrive today (tracking number BD99819001). Additionally, once it arrives, it is fully eligible for a return and refund under our 30-day policy if you are not satisfied with it. Let us know if you need any further assistance!",
-    "error": null
+    "draft_reply": "Category: shipping\nPolicy Sources: refund_policy.txt#chunk-1, refund_policy.txt#chunk-2\nDraft Reply: Hi Sneha, \n\nOrder A127 (Ergonomic Laptop Stand) is currently Out for Delivery with BlueDart (Tracking: BD99819001) and is scheduled to arrive today, November 28, 2026!\n\nRegarding our refund policy, you may request a return and full refund within 30 calendar days of the confirmed delivery date, provided the item is in its original condition with all accessories and packaging intact. Please note that for buyer's remorse returns (such as a change of mind), a flat $7.99 return shipping fee is deducted from the refund. \n\nLet us know if you need any further assistance once your package arrives!\n\nBest regards,\nTicketPilot Support Team"
   },
   {
     "ticket_id": "TKT-007",
@@ -97,11 +122,12 @@
     "tools_called": [
       "classify_ticket_category"
     ],
+    "used_rag": false,
+    "retrieved_chunks": [],
     "unique_tools_count": 1,
     "escalated": false,
     "hit_safety_cap": false,
-    "draft_reply": "Category: bug\nDraft Reply: Hi Meera, thanks for reaching out. I'm sorry to hear you're experiencing a 500 error on the checkout page when using Safari on iOS. I've flagged this bug for our engineering team to investigate and resolve immediately. In the meantime, could you try completing your purchase using a different browser or a desktop device? We appreciate your patience!",
-    "error": null
+    "draft_reply": "Category: bug\nPolicy Sources: None\nDraft Reply: Hi Meera,\n\nThank you for reporting this issue. We apologize for the frustration you experienced while trying to check out on Safari iOS. Our engineering team has been notified of this 500 error on the mobile checkout page and is actively investigating a fix. \n\nIn the meantime, could you please try completing your purchase using a desktop browser or an alternative mobile browser (such as Chrome)? If you continue to experience issues or need immediate assistance placing your order, please let us know.\n\nBest regards,\nTicketPilot Support Team"
   },
   {
     "ticket_id": "TKT-008",
@@ -110,13 +136,19 @@
     "tools_called": [
       "classify_ticket_category",
       "lookup_order_status",
-      "check_refund_eligibility"
+      "check_refund_eligibility",
+      "search_policy_docs"
     ],
-    "unique_tools_count": 3,
+    "used_rag": true,
+    "retrieved_chunks": [
+      "refund_policy.txt#chunk-1",
+      "cancellation_policy.txt#chunk-2",
+      "refund_policy.txt#chunk-2"
+    ],
+    "unique_tools_count": 4,
     "escalated": false,
     "hit_safety_cap": false,
-    "draft_reply": "Category: shipping\nDraft Reply: Hello Karthik, we were unable to find an order with the ID Z999 in our system. Please double-check your order number and let us know so we can assist you further with your shipping status and refund eligibility.",
-    "error": null
+    "draft_reply": "Category: shipping\nPolicy Sources: refund_policy.txt#chunk-1\nDraft Reply: Hello,\n\nThank you for reaching out to us. We checked our system for order ID Z999, but we were unable to locate an order with that ID. Please double-check your order number and let us know if there might be a typo or if the order was placed under a different ID or email address so we can locate your shipping status. \n\nRegarding refunds, per our policy, customers may request a return and full refund within 30 calendar days of the confirmed delivery date, provided items are in their original condition. Once we locate your correct order details, we will be happy to assist you further!\n\nBest regards,\nTicketPilot Support"
   },
   {
     "ticket_id": "TKT-009",
@@ -127,11 +159,12 @@
       "lookup_customer",
       "escalate_to_human"
     ],
+    "used_rag": false,
+    "retrieved_chunks": [],
     "unique_tools_count": 3,
     "escalated": true,
     "hit_safety_cap": false,
-    "draft_reply": "Category: billing\nDraft Reply: Hello Ananya, we take reports of unauthorized charges and fraud very seriously. Your ticket has been escalated to our senior billing team for a thorough review and resolution. A specialist will contact you shortly.",
-    "error": null
+    "draft_reply": "Category: billing\nPolicy Sources: None\nDraft Reply: Hello Ananya, we take reports of unauthorized charges and double-billing very seriously. Because your message involves a potential billing discrepancy and a legal reference, I have escalated your case directly to our senior human support team. A specialist will review your account details and follow up with you as soon as possible to resolve this. Thank you for your patience."
   },
   {
     "ticket_id": "TKT-010",
@@ -139,13 +172,15 @@
     "category": "billing",
     "tools_called": [
       "classify_ticket_category",
+      "lookup_customer",
       "escalate_to_human"
     ],
-    "unique_tools_count": 2,
+    "used_rag": false,
+    "retrieved_chunks": [],
+    "unique_tools_count": 3,
     "escalated": true,
     "hit_safety_cap": false,
-    "draft_reply": "Category: billing\nDraft Reply: Thank you for your interest in partnering with us for your bulk monitor procurement. Because your request involves custom SLA terms, net-60 invoicing, and a Master Services Agreement (MSA), I have escalated your inquiry directly to our Enterprise Partnerships and Legal team. A specialist will reach out to you shortly to discuss your requirements.",
-    "error": null
+    "draft_reply": "Category: billing\nPolicy Sources: None\nDraft Reply: Hello, thank you for your interest in partnering with us for your monitor procurement. Because your request involves enterprise-level custom SLA terms, net-60 invoicing, and a Master Services Agreement (MSA), I have escalated your inquiry directly to our human sales and enterprise partnerships team. A specialist will reach out to you shortly to discuss your requirements for the Bangalore office."
   },
   {
     "ticket_id": "TKT-011",
@@ -154,11 +189,12 @@
     "tools_called": [
       "classify_ticket_category"
     ],
+    "used_rag": false,
+    "retrieved_chunks": [],
     "unique_tools_count": 1,
     "escalated": false,
     "hit_safety_cap": false,
-    "draft_reply": "Category: bug\nDraft Reply: Hi Priya, thank you for bringing this to our attention. I've logged this dark mode toggle issue with our engineering team so they can investigate and release a fix. We appreciate your patience!",
-    "error": null
+    "draft_reply": "Category: bug\nPolicy Sources: None\nDraft Reply: Hi Priya, thanks for reaching out. I'm sorry to hear that the dark mode toggle is flickering and resetting in your dashboard. Our engineering team has been notified of this bug and is currently working on a fix. We appreciate your patience while we get this resolved!"
   },
   {
     "ticket_id": "TKT-012",
@@ -167,12 +203,38 @@
     "tools_called": [
       "classify_ticket_category",
       "lookup_order_status",
-      "check_refund_eligibility"
+      "check_refund_eligibility",
+      "search_policy_docs"
+    ],
+    "used_rag": true,
+    "retrieved_chunks": [
+      "cancellation_policy.txt#chunk-1",
+      "cancellation_policy.txt#chunk-2",
+      "refund_policy.txt#chunk-1"
+    ],
+    "unique_tools_count": 4,
+    "escalated": false,
+    "hit_safety_cap": false,
+    "draft_reply": "Category: shipping\nPolicy Sources: cancellation_policy.txt#chunk-1\n\nDraft Reply: Hello Arjun, \n\nThank you for reaching out. I checked the status of Order A125, and it is currently in \"Processing\" status and has not shipped yet. \n\nAccording to our cancellation policy, orders in \"Processing\" status are eligible for immediate, penalty-free cancellation. Once cancelled, your payment will be refunded in full within 3 to 5 business days. \n\nPlease let us know if you would like us to go ahead and cancel this order for you!\n\nBest regards,\nTicketPilot Support"
+  },
+  {
+    "ticket_id": "TKT-013",
+    "subject": "Price matching and crypto payment policy",
+    "category": "billing",
+    "tools_called": [
+      "classify_ticket_category",
+      "lookup_customer",
+      "search_policy_docs"
+    ],
+    "used_rag": true,
+    "retrieved_chunks": [
+      "escalation_policy.txt#chunk-2",
+      "refund_policy.txt#chunk-2",
+      "refund_policy.txt#chunk-3"
     ],
     "unique_tools_count": 3,
     "escalated": false,
     "hit_safety_cap": false,
-    "draft_reply": "Category: shipping\nDraft Reply: Hello Arjun, I checked the status of your order A125 (27-inch 4K IPS Monitor). It is currently processing and has not shipped yet. Because it hasn't shipped, it is fully eligible for cancellation and a refund. I have initiated the cancellation and refund process for you.",
-    "error": null
+    "draft_reply": "Category: billing\nPolicy Sources: escalation_policy.txt#chunk-2\nDraft Reply: Hello Rohan, thank you for reaching out. Regarding your inquiry, I cannot confirm whether we offer a student discount, price-matching with Amazon, or cryptocurrency payments like Bitcoin, as these policies are not documented in our official knowledge base. Please let me know if you would like me to escalate this to a human specialist for further assistance."
   }
 ]

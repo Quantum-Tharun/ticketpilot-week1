@@ -1,0 +1,10 @@
+TicketPilot Official Hardware Warranty Policy
+
+1. Standard 1-Year Limited Warranty
+All electronics, keyboards, monitors, webcams, and docking stations sold by TicketPilot include a 1-year limited hardware warranty starting from the delivery date. This warranty covers manufacturing defects, dead pixels (3 or more on monitors), and internal component failures under normal use.
+
+2. Warranty Exclusions
+The limited warranty does not cover accidental drops, liquid spills, unauthorized repairs, cosmetic wear, or software issues caused by third-party operating systems.
+
+3. Warranty Claim Process
+To initiate a warranty replacement (RMA), customers must provide their order ID and a brief description or photo of the hardware defect. Once approved, TicketPilot ships a replacement unit within 3 business days at no additional shipping cost.

@@ -1,0 +1,10 @@
+TicketPilot Official Human Escalation Policy
+
+1. Mandatory Tier-2 Human Escalation Triggers
+Automated triage agents must immediately call escalate_to_human and route the ticket to Tier-2 Human Support whenever any of the following conditions apply:
+- Suspected payment fraud, unauthorized transactions, or duplicate credit card charges.
+- Legal threats, chargeback threats, or regulatory complaints.
+- Enterprise B2B procurement inquiries involving 50 or more units, custom SLAs, net-60 invoicing, or Master Services Agreements (MSA).
+
+2. Uncovered Policies and Low Confidence
+If a customer asks about a policy not explicitly documented in TicketPilot's official policy knowledge base (for example, cryptocurrency payments, price-matching competitors, or student discounts), the agent must NOT invent or guess a rule. It must clearly state that it cannot confirm the policy and offer to escalate to a human specialist.

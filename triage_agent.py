@@ -1,409 +1,326 @@
-import argparse
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import json
 import os
-import random
-import re
 import threading
 import time
-from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass, field
-from typing import Optional
-
 from dotenv import load_dotenv
 from google import genai
 from google.genai import types
 
+from rag import load_or_build_index, set_forced_top_k
 from tools import TOOL_DECLARATIONS, TOOL_REGISTRY
 
-# ----------------------------------------------------------------------------
-# Configuration
-# ----------------------------------------------------------------------------
 load_dotenv()
 
 API_KEY = os.getenv("GEMINI_API_KEY")
 if not API_KEY:
     raise ValueError("Missing GEMINI_API_KEY in .env file.")
 
-MODELS = ["gemini-3.5-flash-lite", "gemini-3.8-flash"]  # in order of preference
+client = genai.Client(api_key=API_KEY)
+FALLBACK_MODELS = ["gemini-3.5-flash-lite", "gemini-3.8-flash"]
 MAX_TOOL_ROUNDS = 5
 MAX_WORKERS = 3
-MAX_OUTPUT_TOKENS = 250
 
-# Rate limiting. Quotas are enforced PER MODEL, so each model gets its own limiter.
-# Set GEMINI_RPM in .env to your tier's requests-per-minute limit for these models.
-REQUESTS_PER_MINUTE = int(os.getenv("GEMINI_RPM", "15"))
-MAX_API_ATTEMPTS = 6        # total attempts per call, across all models
-MAX_COOLDOWN_WAIT = 90      # seconds; if every model is cooling down longer, fail fast
-DAILY_QUOTA_COOLDOWN = 3600
-
-TICKETS_FILE = "tickets.json"
-RESULTS_FILE = "triage_results.json"
-
-SYSTEM_PROMPT = """You are TicketPilot, an autonomous customer support triage agent.
+SYSTEM_PROMPT = """You are TicketPilot, an autonomous, policy-grounded customer support triage agent.
 
 Follow these strict rules for EVERY ticket:
 1. Always call `classify_ticket_category` using the ticket's subject and body.
-2. If an order ID is mentioned and the customer asks about delivery/status, call `lookup_order_status`.
-3. Always check BOTH `lookup_order_status` AND `check_refund_eligibility` before replying about any refund, cancellation, or return.
-4. If the customer asks about their orders without giving an order ID, call `lookup_customer` using their email, then call `lookup_order_status` for each returned order ID.
-5. If the ticket involves fraud, unauthorized charges, legal threats, enterprise B2B/MSA negotiations, or anything you cannot resolve with certainty, call `escalate_to_human` with a clear reason.
-6. Never fabricate order data. If a lookup returns `found: false`, report that honestly.
-7. Efficiency: Whenever multiple independent tools are needed in the same step (for example, `classify_ticket_category`, `lookup_order_status`, and `check_refund_eligibility`), call them together in a single round.
+2. BEFORE drafting ANY reply that mentions a refund, return fee, restocking fee, shipping timeline, cancellation rule, warranty, or company policy, you MUST call `search_policy_docs` to retrieve the official policy chunks.
+3. If an order ID is mentioned and the customer asks about delivery/status, call `lookup_order_status`.
+4. Always check `lookup_order_status`, `check_refund_eligibility`, AND `search_policy_docs` before replying about any refund, cancellation, or return.
+5. If the customer asks about their orders without giving an order ID, call `lookup_customer` using their email, then call `lookup_order_status` for each returned order ID.
+6. If the ticket involves fraud, unauthorized charges, legal threats, or enterprise B2B/MSA negotiations, call `escalate_to_human` with a clear reason.
+7. GROUNDING & HONESTY: Only state policy rules that explicitly appear in chunks returned by `search_policy_docs`. If the retrieved chunks do NOT cover the policy the customer asked about (e.g., student discounts, price-matching, cryptocurrency), explicitly say you cannot confirm that policy and never invent a rule.
+8. Efficiency: Batch independent tool calls together in a single round whenever possible.
 
-When you have gathered all required tool context, respond concisely with:
+Format your final response EXACTLY as:
 Category: <billing|shipping|bug|other>
-Draft Reply: <short, polite, grounded customer reply>
+Policy Sources: <comma-separated chunk_ids used, e.g., refund_policy.txt#chunk-1, refund_policy.txt#chunk-2 — or None if no policy was cited>
+Draft Reply: <short, polite, grounded customer reply citing specific policy details where applicable>
 """
 
-GENERATION_CONFIG = types.GenerateContentConfig(
+config = types.GenerateContentConfig(
     system_instruction=SYSTEM_PROMPT,
     tools=[types.Tool(function_declarations=TOOL_DECLARATIONS)],
     automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
     temperature=0.0,
-    max_output_tokens=MAX_OUTPUT_TOKENS,
+    max_output_tokens=320,
 )
 
+
+class RequestPacer:
+    """Thread-safe pacer that spaces API calls smoothly to prevent 429 burst spikes."""
+
+    def __init__(self, min_interval: float = 1.2):
+        self.min_interval = min_interval
+        self._lock = threading.Lock()
+        self._last_request = 0.0
+
+    def wait(self) -> None:
+        with self._lock:
+            now = time.monotonic()
+            elapsed = now - self._last_request
+            if elapsed < self.min_interval:
+                time.sleep(self.min_interval - elapsed)
+            self._last_request = time.monotonic()
+
+
+pacer = RequestPacer(min_interval=1.2)
 print_lock = threading.Lock()
 
 
-# ----------------------------------------------------------------------------
-# Rate limiting + model fallback
-# ----------------------------------------------------------------------------
-class ModelLimiter:
-    """Thread-safe throttle for ONE model.
-
-    - Spaces requests evenly (reserves a time slot under the lock, sleeps outside it,
-      so threads never block each other while waiting).
-    - Holds a shared cooldown: when one thread gets a 429, every thread backs off.
-    """
-
-    def __init__(self, model_id: str, rpm: int):
-        self.model_id = model_id
-        self.min_interval = 60.0 / max(rpm, 1)
-        self._lock = threading.Lock()
-        self._next_slot = 0.0
-        self._cooldown_until = 0.0
-
-    def cooldown_remaining(self) -> float:
-        with self._lock:
-            return max(0.0, self._cooldown_until - time.monotonic())
-
-    def trip(self, seconds: float) -> None:
-        with self._lock:
-            self._cooldown_until = max(self._cooldown_until, time.monotonic() + seconds)
-
-    def acquire(self) -> None:
-        with self._lock:
-            slot = max(time.monotonic(), self._next_slot, self._cooldown_until)
-            self._next_slot = slot + self.min_interval
-        delay = slot - time.monotonic()
-        if delay > 0:
-            time.sleep(delay)
-
-
-_RETRY_HINT = re.compile(r"retry(?:Delay| in)\W*(\d+(?:\.\d+)?)s", re.IGNORECASE)
-
-
-def _http_status(err: Exception) -> Optional[int]:
-    code = getattr(err, "code", None)
-    if isinstance(code, int):
-        return code
-    match = re.match(r"\s*(\d{3})\b", str(err))
-    return int(match.group(1)) if match else None
-
-
-def _retry_delay(err_text: str, attempt: int) -> float:
-    """Use the server's retry hint when present, else exponential backoff with jitter."""
-    match = _RETRY_HINT.search(err_text)
-    base = float(match.group(1)) + 1.0 if match else min(60.0, 5.0 * 2 ** (attempt - 1))
-    return base + random.uniform(0, 1.0)
-
-
-class GeminiGateway:
-    """Sends requests through per-model limiters and falls back across models."""
-
-    def __init__(self, client: genai.Client, model_ids: list, rpm: int, max_attempts: int):
-        self.client = client
-        self.limiters = [ModelLimiter(m, rpm) for m in model_ids]
-        self.max_attempts = max_attempts
-
-    def _pick(self) -> ModelLimiter:
-        """Most-preferred model that isn't cooling down; else the one that frees up first."""
-        for limiter in self.limiters:
-            if limiter.cooldown_remaining() == 0:
-                return limiter
-        return min(self.limiters, key=ModelLimiter.cooldown_remaining)
-
-    def generate(self, contents, config, logs: list):
-        last_error: Optional[Exception] = None
-
-        for attempt in range(1, self.max_attempts + 1):
-            limiter = self._pick()
-            if limiter.cooldown_remaining() > MAX_COOLDOWN_WAIT:
-                raise RuntimeError(
-                    f"All models are rate-limited for more than {MAX_COOLDOWN_WAIT}s "
-                    f"(possible daily quota exhaustion). Last error: {last_error}"
-                )
-            if limiter is not self.limiters[0]:
-                logs.append(f"  [INFO] Using fallback model {limiter.model_id}")
-
-            limiter.acquire()
+def generate_with_fallback(contents, config, logs: list, retries: int = 3):
+    last_error = None
+    for model_id in FALLBACK_MODELS:
+        for attempt in range(retries):
+            pacer.wait()
             try:
-                return self.client.models.generate_content(
-                    model=limiter.model_id,
+                return client.models.generate_content(
+                    model=model_id,
                     contents=contents,
                     config=config,
                 )
             except Exception as e:
                 last_error = e
-                status, text = _http_status(e), str(e)
-
-                if status == 429:
-                    if "PerDay" in text:
-                        wait = DAILY_QUOTA_COOLDOWN
-                        reason = "daily quota exhausted"
-                    else:
-                        wait = _retry_delay(text, attempt)
-                        reason = "rate-limited"
-                    limiter.trip(wait)
-                    logs.append(
-                        f"  [WARN] {limiter.model_id} {reason} (429, attempt {attempt}). "
-                        f"Cooling down {min(wait, MAX_COOLDOWN_WAIT):.0f}s+..."
-                    )
-                elif status == 503:
-                    wait = 3 * attempt
-                    limiter.trip(wait)
-                    logs.append(f"  [WARN] {limiter.model_id} busy (503, attempt {attempt}). Backing off {wait}s...")
+                err_str = str(e)
+                if "429" in err_str:
+                    wait = 10 * (attempt + 1)
+                    logs.append(f"  [WARN] {model_id} rate-limited (429, attempt {attempt + 1}). Waiting {wait}s...")
+                    time.sleep(wait)
+                elif "503" in err_str:
+                    wait = 3 * (attempt + 1)
+                    logs.append(f"  [WARN] {model_id} busy (503, attempt {attempt + 1}). Retrying in {wait}s...")
+                    time.sleep(wait)
                 else:
                     raise
-
-        raise last_error if last_error else RuntimeError("Gemini request failed with no error captured.")
-
-
-gateway = GeminiGateway(
-    client=genai.Client(api_key=API_KEY),
-    model_ids=MODELS,
-    rpm=REQUESTS_PER_MINUTE,
-    max_attempts=MAX_API_ATTEMPTS,
-)
+        logs.append(f"  [INFO] Falling back from {model_id} to next model...")
+    raise last_error
 
 
-# ----------------------------------------------------------------------------
-# Result model
-# ----------------------------------------------------------------------------
-@dataclass
-class TriageResult:
-    ticket_id: str
-    subject: str
-    category: str = "unknown"
-    tools_called: list = field(default_factory=list)
-    escalated: bool = False
-    hit_safety_cap: bool = False
-    draft_reply: str = ""
-    error: Optional[str] = None
+def triage_ticket(ticket: dict, max_rounds: int = MAX_TOOL_ROUNDS, silent: bool = False) -> dict:
+    ticket_id = ticket["ticket_id"]
+    logs = [
+        "",
+        "=" * 78,
+        f"TICKET {ticket_id} | From: {ticket['customer_email']} | Subject: {ticket['subject']}",
+        "=" * 78,
+    ]
 
-    @property
-    def unique_tools_count(self) -> int:
-        return len(set(self.tools_called))
-
-    def to_dict(self) -> dict:
-        return {
-            "ticket_id": self.ticket_id,
-            "subject": self.subject,
-            "category": self.category,
-            "tools_called": self.tools_called,
-            "unique_tools_count": self.unique_tools_count,
-            "escalated": self.escalated,
-            "hit_safety_cap": self.hit_safety_cap,
-            "draft_reply": self.draft_reply,
-            "error": self.error,
-        }
-
-
-# ----------------------------------------------------------------------------
-# Agent helpers
-# ----------------------------------------------------------------------------
-def build_user_message(ticket: dict) -> str:
-    return (
-        f"Ticket ID: {ticket['ticket_id']}\n"
+    user_message = (
+        f"Ticket ID: {ticket_id}\n"
         f"Customer Email: {ticket['customer_email']}\n"
         f"Order ID: {ticket.get('order_id') or 'Not provided'}\n"
         f"Subject: {ticket['subject']}\n"
         f"Body: {ticket['body']}"
     )
 
-
-def extract_function_calls(candidate) -> list:
-    parts = (candidate.content.parts if candidate.content else None) or []
-    return [part.function_call for part in parts if part.function_call is not None]
-
-
-def run_tool(name: str, args: dict) -> dict:
-    target_fn = TOOL_REGISTRY.get(name)
-    if target_fn is None:
-        return {"error": f"Unknown tool '{name}'"}
-    try:
-        return target_fn(**args)
-    except Exception as e:  # let the model see the failure instead of crashing the ticket
-        return {"error": f"Tool '{name}' failed: {e}"}
-
-
-def run_agent_loop(ticket: dict, max_rounds: int, logs: list, result: TriageResult) -> None:
-    """Runs the tool-calling loop, filling `result` in place as it goes."""
     contents = [
         types.Content(
             role="user",
-            parts=[types.Part.from_text(text=build_user_message(ticket))],
+            parts=[types.Part.from_text(text=user_message)],
         )
     ]
 
-    for round_num in range(1, max_rounds + 1):
-        response = gateway.generate(contents=contents, config=GENERATION_CONFIG, logs=logs)
-        if not response.candidates or response.candidates[0].content is None:
-            raise RuntimeError("Model returned an empty response (check max_output_tokens / safety filters).")
+    tools_called = []
+    retrieved_chunks = []
+    detected_category = "unknown"
+    escalated = False
+    hit_safety_cap = False
+    final_reply = ""
 
+    for round_num in range(1, max_rounds + 1):
+        response = generate_with_fallback(contents=contents, config=config, logs=logs)
         candidate = response.candidates[0]
         contents.append(candidate.content)
 
-        function_calls = extract_function_calls(candidate)
+        function_calls = [
+            part.function_call
+            for part in candidate.content.parts
+            if part.function_call is not None
+        ]
+
         if not function_calls:
-            result.draft_reply = (response.text or "").strip()
-            return
+            final_reply = (response.text or "").strip()
+            break
 
         tool_response_parts = []
         for fn_call in function_calls:
             fn_name = fn_call.name
-            fn_args = dict(fn_call.args or {})
-            result.tools_called.append(fn_name)
+            fn_args = dict(fn_call.args)
+            tools_called.append(fn_name)
 
             logs.append(f"  [Round {round_num}] Tool Call -> {fn_name}({json.dumps(fn_args)})")
-            output = run_tool(fn_name, fn_args)
-            logs.append(f"  [Round {round_num}] Tool Output -> {json.dumps(output)}")
 
-            if fn_name == "classify_ticket_category" and "category" in output:
-                result.category = output["category"]
-            if fn_name == "escalate_to_human" and output.get("escalated"):
-                result.escalated = True
+            target_fn = TOOL_REGISTRY.get(fn_name)
+            result = (
+                target_fn(**fn_args)
+                if target_fn
+                else {"error": f"Unknown tool '{fn_name}'"}
+            )
+
+            if fn_name == "search_policy_docs" and "matches" in result:
+                summary_matches = [
+                    f"{m['chunk_id']} (sim={m['similarity']})" for m in result["matches"]
+                ]
+                retrieved_chunks.extend(m["chunk_id"] for m in result["matches"])
+                logs.append(f"  [Round {round_num}] RAG Retrieved -> {summary_matches}")
+            else:
+                logs.append(f"  [Round {round_num}] Tool Output -> {json.dumps(result)}")
+
+            if fn_name == "classify_ticket_category" and "category" in result:
+                detected_category = result["category"]
+            if fn_name == "escalate_to_human" and result.get("escalated"):
+                escalated = True
 
             tool_response_parts.append(
-                types.Part.from_function_response(name=fn_name, response=output)
+                types.Part.from_function_response(name=fn_name, response=result)
             )
 
         contents.append(types.Content(role="user", parts=tool_response_parts))
-
-    # Loop exhausted without a final text answer
-    result.hit_safety_cap = True
-    logs.append(f"  [WARNING] Safety cap reached ({max_rounds} tool-call rounds) for {result.ticket_id}! Stopping loop.")
-    result.draft_reply = (
-        "Category: other\n"
-        "Draft Reply: This ticket requires manual review because the automated triage loop hit its safety cap."
-    )
-
-
-def triage_ticket(ticket: dict, max_rounds: int = MAX_TOOL_ROUNDS) -> TriageResult:
-    ticket_id = ticket["ticket_id"]
-    logs = [
-        "",
-        "=" * 76,
-        f"TICKET {ticket_id} | From: {ticket['customer_email']} | Subject: {ticket['subject']}",
-        "=" * 76,
-    ]
-    result = TriageResult(ticket_id=ticket_id, subject=ticket["subject"])
-
-    try:
-        run_agent_loop(ticket, max_rounds, logs, result)
-    except Exception as e:  # one bad ticket must not kill the whole batch
-        result.error = f"{type(e).__name__}: {e}"
-        result.draft_reply = (
+    else:
+        hit_safety_cap = True
+        logs.append(f"  [WARNING] Safety cap reached ({max_rounds} tool-call rounds) for {ticket_id}! Stopping loop.")
+        final_reply = (
             "Category: other\n"
-            "Draft Reply: This ticket requires manual review because automated triage failed."
+            "Policy Sources: None\n"
+            "Draft Reply: This ticket requires manual review because the automated triage loop hit its safety cap."
         )
-        logs.append(f"  [ERROR] {result.error}")
 
+    unique_chunks = list(dict.fromkeys(retrieved_chunks))
     logs.extend([
-        f"\n  [CATEGORY]: {result.category}",
-        f"  [TOOLS CALLED]: {result.tools_called}",
-        f"  [ESCALATED]: {result.escalated}",
-        f"  [FINAL OUTPUT]:\n{result.draft_reply}",
+        f"\n  [CATEGORY]: {detected_category}",
+        f"  [TOOLS CALLED]: {tools_called}",
+        f"  [RETRIEVED CHUNKS]: {unique_chunks}",
+        f"  [ESCALATED]: {escalated}",
+        f"  [FINAL OUTPUT]:\n{final_reply}",
     ])
-    with print_lock:
-        print("\n".join(logs), flush=True)
 
-    return result
+    if not silent:
+        with print_lock:
+            print("\n".join(logs), flush=True)
+
+    return {
+        "ticket_id": ticket_id,
+        "subject": ticket["subject"],
+        "category": detected_category,
+        "tools_called": tools_called,
+        "used_rag": "search_policy_docs" in tools_called,
+        "retrieved_chunks": unique_chunks,
+        "unique_tools_count": len(set(tools_called)),
+        "escalated": escalated,
+        "hit_safety_cap": hit_safety_cap,
+        "draft_reply": final_reply,
+    }
 
 
-# ----------------------------------------------------------------------------
-# Batch run, reporting, verification
-# ----------------------------------------------------------------------------
-def run_batch(tickets: list) -> list:
+def run_top_k_sensitivity_test() -> None:
+    """Stretch Goal: Compare retrieved chunks and reply quality at top_k=1 vs top_k=3 on 3 tricky tickets."""
+    print("\n" + "#" * 78)
+    print("STRETCH GOAL: top_k=1 vs top_k=3 SENSITIVITY TEST (3 TRICKY TICKETS)")
+    print("#" * 78)
+
+    tricky_tickets = [
+        {
+            "ticket_id": "SENS-01",
+            "customer_email": "arjun.mehta@example.com",
+            "order_id": "A125",
+            "subject": "Return opened monitor + refund processing time",
+            "body": (
+                "If I open my $340 monitor (order A125) and decide to return it for buyer's remorse, "
+                "what restocking or return shipping fees apply and how many business days does the refund take?"
+            ),
+        },
+        {
+            "ticket_id": "SENS-02",
+            "customer_email": "arjun.mehta@example.com",
+            "order_id": "A123",
+            "subject": "Cancel in-transit order or change address",
+            "body": (
+                "My keyboard (order A123) is already in transit. Can I cancel it right now or change "
+                "the delivery address, and what happens if it gets lost in transit?"
+            ),
+        },
+        {
+            "ticket_id": "SENS-03",
+            "customer_email": "priya.nair@example.com",
+            "order_id": "A124",
+            "subject": "Liquid spill warranty vs return window",
+            "body": (
+                "I spilled coffee on my USB-C dock (order A124) 2 days after delivery. "
+                "Is water damage covered under warranty, or can I return it for a free replacement?"
+            ),
+        },
+    ]
+
+    comparison = []
+    for ticket in tricky_tickets:
+        print(f"\n--- Comparing {ticket['ticket_id']}: {ticket['subject']} ---")
+        row = {"ticket_id": ticket["ticket_id"], "subject": ticket["subject"]}
+        for k in (1, 3):
+            set_forced_top_k(k)
+            res = triage_ticket(ticket, max_rounds=MAX_TOOL_ROUNDS, silent=True)
+            row[f"top_k_{k}"] = {
+                "retrieved_chunks": res["retrieved_chunks"],
+                "draft_reply": res["draft_reply"],
+            }
+            print(f"\n  [top_k={k}] Retrieved Chunks: {res['retrieved_chunks']}")
+            print(f"  [top_k={k}] Reply:\n{res['draft_reply']}")
+        comparison.append(row)
+
+    set_forced_top_k(None)
+    with open("top_k_comparison.json", "w", encoding="utf-8") as f:
+        json.dump(comparison, f, indent=2)
+    print("\nSaved top_k comparison report -> top_k_comparison.json")
+
+
+def main():
+    start_time = time.perf_counter()
+
+    # Step 1: Build or load cached policy vector index
+    index_stats = load_or_build_index(verbose=True)
+
+    # Step 2: Run full ticket batch
+    with open("tickets.json", "r", encoding="utf-8") as f:
+        tickets = json.load(f)
+
+    results = []
     with ThreadPoolExecutor(max_workers=MAX_WORKERS) as executor:
-        results = list(executor.map(lambda t: triage_ticket(t, MAX_TOOL_ROUNDS), tickets))
-    results.sort(key=lambda r: r.ticket_id)
-    return results
+        futures = [
+            executor.submit(triage_ticket, ticket, MAX_TOOL_ROUNDS)
+            for ticket in tickets
+        ]
+        for future in as_completed(futures):
+            results.append(future.result())
 
+    results.sort(key=lambda r: r["ticket_id"])
 
-def save_results(results: list, path: str = RESULTS_FILE) -> None:
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump([r.to_dict() for r in results], f, indent=2)
+    with open("triage_results.json", "w", encoding="utf-8") as f:
+        json.dump(results, f, indent=2)
 
-
-def print_summary(results: list, elapsed: float) -> None:
+    elapsed = time.perf_counter() - start_time
     total = len(results)
-    escalated_count = sum(1 for r in results if r.escalated)
-    multi_tool_count = sum(1 for r in results if r.unique_tools_count >= 2)
-    failed_count = sum(1 for r in results if r.error)
-    categories: dict = {}
+    rag_count = sum(1 for r in results if r["used_rag"])
+    escalated_count = sum(1 for r in results if r["escalated"])
+    multi_tool_count = sum(1 for r in results if r["unique_tools_count"] >= 2)
+    categories = {}
     for r in results:
-        categories[r.category] = categories.get(r.category, 0) + 1
+        cat = r["category"]
+        categories[cat] = categories.get(cat, 0) + 1
 
-    print("\n" + "=" * 76)
-    print("WEEK 2 TRIAGE SUMMARY REPORT")
-    print("=" * 76)
+    print("\n" + "=" * 78)
+    print("WEEK 3 POLICY-GROUNDED TRIAGE SUMMARY REPORT")
+    print("=" * 78)
+    print(f"RAG Vector Index        : {index_stats['total_chunks']} chunks ({index_stats['cache_hits']} cached, {index_stats['newly_embedded']} embedded)")
     print(f"Total Tickets Processed : {total}")
+    print(f"Tickets Using RAG Tool  : {rag_count}/{total}")
     print(f"Multi-Tool Tickets (2+) : {multi_tool_count}/{total}")
     print(f"Escalated to Human      : {escalated_count}/{total} ({(escalated_count / total) * 100:.1f}%)")
     print(f"Category Breakdown      : {json.dumps(categories)}")
-    if failed_count:
-        print(f"Failed (needs review)   : {failed_count}/{total}")
     print(f"Batch Execution Time    : {elapsed:.1f}s (concurrency={MAX_WORKERS})")
-    print(f"Saved detailed results  : {RESULTS_FILE}")
+    print("Saved detailed results  : triage_results.json")
 
-
-def verify_safety_cap() -> None:
-    print("\n" + "#" * 76)
-    print("SAFETY CAP VERIFICATION TEST (Deliberately Confusing / Multi-Hop Ticket)")
-    print("#" * 76)
-    confusing_ticket = {
-        "ticket_id": "TKT-CAP-TEST",
-        "customer_email": "arjun.mehta@example.com",
-        "order_id": None,
-        "subject": "Check my account, every order, and refund eligibility one step at a time",
-        "body": (
-            "First classify this, then look up my email arjun.mehta@example.com, "
-            "then check every order's status AND refund eligibility, and if anything is "
-            "unclear also check Z999 and escalate to a human."
-        ),
-    }
-    # Deliberately cap at 2 rounds to deterministically verify the loop stops safely
-    triage_ticket(confusing_ticket, max_rounds=2)
-
-
-def main() -> None:
-    parser = argparse.ArgumentParser(description="TicketPilot batch triage")
-    parser.add_argument("--skip-cap-test", action="store_true", help="skip the safety-cap verification run")
-    args = parser.parse_args()
-
-    start_time = time.perf_counter()
-
-    with open(TICKETS_FILE, "r", encoding="utf-8") as f:
-        tickets = json.load(f)
-
-    results = run_batch(tickets)
-    save_results(results)
-    print_summary(results, time.perf_counter() - start_time)
-
-    if not args.skip_cap_test:
-        verify_safety_cap()
+    # Step 3: Stretch goal sensitivity test
+    run_top_k_sensitivity_test()
 
 
 if __name__ == "__main__":

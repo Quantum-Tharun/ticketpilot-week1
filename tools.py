@@ -1,4 +1,5 @@
 from google.genai import types
+from rag import search_policy_docs
 
 ORDERS_DB = {
     "A123": {
@@ -137,7 +138,7 @@ def classify_ticket_category(text: str) -> dict:
     rules = {
         "billing": [
             "refund", "charge", "charged", "invoice", "invoicing", "billing",
-            "credit card", "payment", "return", "fraud", "cancel",
+            "credit card", "payment", "return", "fraud", "cancel", "discount", "price",
         ],
         "shipping": [
             "ship", "shipping", "delivery", "deliver", "arriving", "arrive",
@@ -240,6 +241,7 @@ TOOL_REGISTRY = {
     "classify_ticket_category": classify_ticket_category,
     "check_refund_eligibility": check_refund_eligibility,
     "escalate_to_human": escalate_to_human,
+    "search_policy_docs": search_policy_docs,
 }
 
 TOOL_DECLARATIONS = [
@@ -255,6 +257,28 @@ TOOL_DECLARATIONS = [
                 )
             },
             required=["text"],
+        ),
+    ),
+    types.FunctionDeclaration(
+        name="search_policy_docs",
+        description=(
+            "Search TicketPilot's official internal policy documents (refunds, restocking fees, shipping, "
+            "cancellations, warranties, escalations). ALWAYS call this before drafting any reply that mentions "
+            "a refund, fee, deadline, warranty, shipping rule, or policy."
+        ),
+        parameters=types.Schema(
+            type=types.Type.OBJECT,
+            properties={
+                "query": types.Schema(
+                    type=types.Type.STRING,
+                    description="Focused natural-language search query describing the policy rule needed.",
+                ),
+                "top_k": types.Schema(
+                    type=types.Type.INTEGER,
+                    description="Number of top policy chunks to retrieve (default 3).",
+                ),
+            },
+            required=["query"],
         ),
     ),
     types.FunctionDeclaration(
