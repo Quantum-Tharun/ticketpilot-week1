@@ -1,0 +1,86 @@
+[
+  {
+    "ticket_id": "TKT-001",
+    "customer_email": "arjun.mehta@example.com",
+    "order_id": "A123",
+    "subject": "Where is my keyboard?",
+    "body": "Hi, I ordered a mechanical keyboard (order A123) a few days ago. Can you tell me where it is and when it arrives?"
+  },
+  {
+    "ticket_id": "TKT-002",
+    "customer_email": "priya.nair@example.com",
+    "order_id": "A124",
+    "subject": "Refund request for USB-C dock",
+    "body": "The USB-C docking station from order A124 doesn't fit my desk setup. Can I get a refund?"
+  },
+  {
+    "ticket_id": "TKT-003",
+    "customer_email": "rahul.verma@example.com",
+    "order_id": "A126",
+    "subject": "Refund status on cancelled headphones",
+    "body": "I cancelled order A126 last week. Did my refund go through or do I need to request it again?"
+  },
+  {
+    "ticket_id": "TKT-004",
+    "customer_email": "vikram.rao@example.com",
+    "order_id": "A128",
+    "subject": "Want to return my old webcam",
+    "body": "I bought a webcam under order A128 back in September. It's working fine but I want to return it for a refund."
+  },
+  {
+    "ticket_id": "TKT-005",
+    "customer_email": "arjun.mehta@example.com",
+    "order_id": null,
+    "subject": "Status of all my recent orders",
+    "body": "I forgot my order numbers! Can you look up my account using arjun.mehta@example.com and tell me the shipping status of everything I ordered?"
+  },
+  {
+    "ticket_id": "TKT-006",
+    "customer_email": "sneha.iyer@example.com",
+    "order_id": "A127",
+    "subject": "Delivery update + refund policy",
+    "body": "Is order A127 arriving today? Also, if I don't like the laptop stand once it arrives, will it be eligible for a refund?"
+  },
+  {
+    "ticket_id": "TKT-007",
+    "customer_email": "meera.krishnan@example.com",
+    "order_id": null,
+    "subject": "Checkout page crashes on mobile",
+    "body": "Every time I click Pay Now on Safari iOS, the page throws a 500 error and freezes. Please fix this bug."
+  },
+  {
+    "ticket_id": "TKT-008",
+    "customer_email": "karthik.s@example.com",
+    "order_id": "Z999",
+    "subject": "Missing order Z999",
+    "body": "I can't find any updates for order Z999. Please check the shipping status and refund eligibility."
+  },
+  {
+    "ticket_id": "TKT-009",
+    "customer_email": "ananya.das@example.com",
+    "order_id": null,
+    "subject": "Charged twice on my credit card!",
+    "body": "My bank statement shows two identical charges of $149 from your store today, and I suspect unauthorized fraud. I'm contacting my lawyer if this isn't fixed immediately."
+  },
+  {
+    "ticket_id": "TKT-010",
+    "customer_email": "dev.patel@example.com",
+    "order_id": null,
+    "subject": "Bulk enterprise partnership inquiry",
+    "body": "We want to procure 500 monitors with custom SLA terms and net-60 invoicing for our Bangalore office. Who can sign an MSA?"
+  },
+  {
+    "ticket_id": "TKT-011",
+    "customer_email": "priya.nair@example.com",
+    "order_id": null,
+    "subject": "Dark mode button broken in dashboard",
+    "body": "When I toggle dark mode in my account settings, the screen flickers and resets to light mode on reload."
+  },
+  {
+    "ticket_id": "TKT-012",
+    "customer_email": "arjun.mehta@example.com",
+    "order_id": "A125",
+    "subject": "Cancel and refund my monitor order",
+    "body": "Order A125 hasn't shipped yet. Can you check its shipping status and tell me if it's eligible for a refund?"
+  }
+]
