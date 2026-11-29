@@ -1,5 +1,3 @@
-"""TicketPilot - autonomous customer support triage agent (Gemini function calling)."""
-
 import argparse
 import json
 import os
