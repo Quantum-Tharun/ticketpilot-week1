@@ -1,6 +1,8 @@
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import datetime, timezone
 import json
 import os
+import re
 import threading
 import time
 from dotenv import load_dotenv
@@ -8,7 +10,7 @@ from google import genai
 from google.genai import types
 
 from rag import load_or_build_index, set_forced_top_k
-from tools import TOOL_DECLARATIONS, TOOL_REGISTRY
+from tools import TOOL_DECLARATIONS, TOOL_REGISTRY, escalate_to_human
 
 load_dotenv()
 
@@ -20,6 +22,13 @@ client = genai.Client(api_key=API_KEY)
 FALLBACK_MODELS = ["gemini-3.5-flash-lite", "gemini-3.8-flash"]
 MAX_TOOL_ROUNDS = 5
 MAX_WORKERS = 3
+LOG_FILE = "triage_requests.log"
+
+POLICY_TRIGGER_KEYWORDS = [
+    "refund", "return", "restocking", "warranty", "cancel", "cancellation",
+    "policy", "shipping fee", "express shipping", "lost package", "lost in transit",
+    "discount", "price-match", "price match", "bitcoin", "crypto",
+]
 
 SYSTEM_PROMPT = """You are TicketPilot, an autonomous, policy-grounded customer support triage agent.
 
@@ -29,8 +38,8 @@ Follow these strict rules for EVERY ticket:
 3. If an order ID is mentioned and the customer asks about delivery/status, call `lookup_order_status`.
 4. Always check `lookup_order_status`, `check_refund_eligibility`, AND `search_policy_docs` before replying about any refund, cancellation, or return.
 5. If the customer asks about their orders without giving an order ID, call `lookup_customer` using their email, then call `lookup_order_status` for each returned order ID.
-6. If the ticket involves fraud, unauthorized charges, legal threats, or enterprise B2B/MSA negotiations, call `escalate_to_human` with a clear reason.
-7. GROUNDING & HONESTY: Only state policy rules that explicitly appear in chunks returned by `search_policy_docs`. If the retrieved chunks do NOT cover the policy the customer asked about (e.g., student discounts, price-matching, cryptocurrency), explicitly say you cannot confirm that policy and never invent a rule.
+6. If the ticket involves fraud, unauthorized charges, legal threats, enterprise B2B/MSA negotiations, or is too vague/ambiguous to resolve confidently, call `escalate_to_human` with a clear reason.
+7. GROUNDING & HONESTY: Only state policy rules that explicitly appear in chunks returned by `search_policy_docs`. If the retrieved chunks do NOT cover the policy the customer asked about, explicitly say you cannot confirm that policy and never invent a rule.
 8. Efficiency: Batch independent tool calls together in a single round whenever possible.
 
 Format your final response EXACTLY as:
@@ -67,6 +76,33 @@ class RequestPacer:
 
 pacer = RequestPacer(min_interval=1.2)
 print_lock = threading.Lock()
+log_lock = threading.Lock()
+
+
+def log_triage_request(record: dict) -> None:
+    """Append a structured JSON line to the local triage request log."""
+    entry = {
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "ticket_id": record["ticket_id"],
+        "category": record["category"],
+        "tools_called": record["tools_called"],
+        "escalated": record["escalated"],
+        "guardrail_triggered": record["guardrail_triggered"],
+        "latency_ms": record["latency_ms"],
+    }
+    with log_lock:
+        with open(LOG_FILE, "a", encoding="utf-8") as f:
+            f.write(json.dumps(entry) + "\n")
+
+
+def _extract_policy_sources(reply_text: str) -> list[str]:
+    match = re.search(r"Policy Sources:\s*(.+)", reply_text)
+    if not match:
+        return []
+    raw = match.group(1).strip()
+    if raw.lower() in ("none", "n/a", ""):
+        return []
+    return [item.strip() for item in raw.split(",") if item.strip()]
 
 
 def generate_with_fallback(contents, config, logs: list, retries: int = 3):
@@ -98,20 +134,28 @@ def generate_with_fallback(contents, config, logs: list, retries: int = 3):
 
 
 def triage_ticket(ticket: dict, max_rounds: int = MAX_TOOL_ROUNDS, silent: bool = False) -> dict:
-    ticket_id = ticket["ticket_id"]
+    start_ts = time.perf_counter()
+    load_or_build_index(verbose=False)
+
+    ticket_id = ticket.get("ticket_id") or f"TKT-{int(time.time() * 1000) % 100000}"
+    customer_email = ticket.get("customer_email") or "unknown@example.com"
+    subject = ticket.get("subject", "").strip()
+    body = ticket.get("body", "").strip()
+    combined_text = f"{subject} {body}".lower()
+
     logs = [
         "",
         "=" * 78,
-        f"TICKET {ticket_id} | From: {ticket['customer_email']} | Subject: {ticket['subject']}",
+        f"TICKET {ticket_id} | From: {customer_email} | Subject: {subject}",
         "=" * 78,
     ]
 
     user_message = (
         f"Ticket ID: {ticket_id}\n"
-        f"Customer Email: {ticket['customer_email']}\n"
+        f"Customer Email: {customer_email}\n"
         f"Order ID: {ticket.get('order_id') or 'Not provided'}\n"
-        f"Subject: {ticket['subject']}\n"
-        f"Body: {ticket['body']}"
+        f"Subject: {subject}\n"
+        f"Body: {body}"
     )
 
     contents = [
@@ -123,9 +167,13 @@ def triage_ticket(ticket: dict, max_rounds: int = MAX_TOOL_ROUNDS, silent: bool 
 
     tools_called = []
     retrieved_chunks = []
+    max_rag_similarity = 0.0
+    order_found = False
     detected_category = "unknown"
     escalated = False
     hit_safety_cap = False
+    guardrail_triggered = False
+    guardrail_reason = None
     final_reply = ""
 
     for round_num in range(1, max_rounds + 1):
@@ -163,12 +211,19 @@ def triage_ticket(ticket: dict, max_rounds: int = MAX_TOOL_ROUNDS, silent: bool 
                     f"{m['chunk_id']} (sim={m['similarity']})" for m in result["matches"]
                 ]
                 retrieved_chunks.extend(m["chunk_id"] for m in result["matches"])
+                if result["matches"]:
+                    max_rag_similarity = max(
+                        max_rag_similarity,
+                        max(m["similarity"] for m in result["matches"]),
+                    )
                 logs.append(f"  [Round {round_num}] RAG Retrieved -> {summary_matches}")
             else:
                 logs.append(f"  [Round {round_num}] Tool Output -> {json.dumps(result)}")
 
             if fn_name == "classify_ticket_category" and "category" in result:
                 detected_category = result["category"]
+            if fn_name == "lookup_order_status" and result.get("found"):
+                order_found = True
             if fn_name == "escalate_to_human" and result.get("escalated"):
                 escalated = True
 
@@ -186,12 +241,43 @@ def triage_ticket(ticket: dict, max_rounds: int = MAX_TOOL_ROUNDS, silent: bool 
             "Draft Reply: This ticket requires manual review because the automated triage loop hit its safety cap."
         )
 
+    # --- WEEK 4 GUARDRAILS ---
+    is_policy_related = any(kw in combined_text for kw in POLICY_TRIGGER_KEYWORDS)
+    called_rag = "search_policy_docs" in tools_called
+
+    if not escalated:
+        if is_policy_related and not called_rag:
+            guardrail_triggered = True
+            guardrail_reason = "Guardrail triggered: policy-related ticket had zero policy-doc retrieval calls."
+        elif detected_category in ("other", "unknown") and not order_found and max_rag_similarity < 0.62:
+            guardrail_triggered = True
+            guardrail_reason = "Guardrail triggered: low category confidence and insufficient grounding context."
+        elif len(tools_called) == 0:
+            guardrail_triggered = True
+            guardrail_reason = "Guardrail triggered: agent attempted to reply without invoking any verification tools."
+
+        if guardrail_triggered:
+            escalate_to_human(reason=guardrail_reason)
+            tools_called.append("escalate_to_human")
+            escalated = True
+            logs.append(f"  [GUARDRAIL] {guardrail_reason} -> Forced escalate_to_human.")
+            final_reply = (
+                f"Category: {detected_category if detected_category != 'unknown' else 'other'}\n"
+                "Policy Sources: None\n"
+                "Draft Reply: Thank you for reaching out. To make sure you receive accurate information, "
+                "I have escalated your request to a human support specialist who will follow up shortly."
+            )
+
     unique_chunks = list(dict.fromkeys(retrieved_chunks))
+    cited_sources = _extract_policy_sources(final_reply)
+    latency_ms = round((time.perf_counter() - start_ts) * 1000, 1)
+
     logs.extend([
         f"\n  [CATEGORY]: {detected_category}",
         f"  [TOOLS CALLED]: {tools_called}",
         f"  [RETRIEVED CHUNKS]: {unique_chunks}",
-        f"  [ESCALATED]: {escalated}",
+        f"  [ESCALATED]: {escalated} (guardrail={guardrail_triggered})",
+        f"  [LATENCY]: {latency_ms}ms",
         f"  [FINAL OUTPUT]:\n{final_reply}",
     ])
 
@@ -199,129 +285,30 @@ def triage_ticket(ticket: dict, max_rounds: int = MAX_TOOL_ROUNDS, silent: bool 
         with print_lock:
             print("\n".join(logs), flush=True)
 
-    return {
+    result_payload = {
         "ticket_id": ticket_id,
-        "subject": ticket["subject"],
+        "subject": subject,
         "category": detected_category,
         "tools_called": tools_called,
-        "used_rag": "search_policy_docs" in tools_called,
+        "used_rag": called_rag,
         "retrieved_chunks": unique_chunks,
+        "policy_sources": cited_sources,
         "unique_tools_count": len(set(tools_called)),
         "escalated": escalated,
+        "guardrail_triggered": guardrail_triggered,
+        "guardrail_reason": guardrail_reason,
         "hit_safety_cap": hit_safety_cap,
+        "latency_ms": latency_ms,
         "draft_reply": final_reply,
     }
 
-
-def run_top_k_sensitivity_test() -> None:
-    """Stretch Goal: Compare retrieved chunks and reply quality at top_k=1 vs top_k=3 on 3 tricky tickets."""
-    print("\n" + "#" * 78)
-    print("STRETCH GOAL: top_k=1 vs top_k=3 SENSITIVITY TEST (3 TRICKY TICKETS)")
-    print("#" * 78)
-
-    tricky_tickets = [
-        {
-            "ticket_id": "SENS-01",
-            "customer_email": "arjun.mehta@example.com",
-            "order_id": "A125",
-            "subject": "Return opened monitor + refund processing time",
-            "body": (
-                "If I open my $340 monitor (order A125) and decide to return it for buyer's remorse, "
-                "what restocking or return shipping fees apply and how many business days does the refund take?"
-            ),
-        },
-        {
-            "ticket_id": "SENS-02",
-            "customer_email": "arjun.mehta@example.com",
-            "order_id": "A123",
-            "subject": "Cancel in-transit order or change address",
-            "body": (
-                "My keyboard (order A123) is already in transit. Can I cancel it right now or change "
-                "the delivery address, and what happens if it gets lost in transit?"
-            ),
-        },
-        {
-            "ticket_id": "SENS-03",
-            "customer_email": "priya.nair@example.com",
-            "order_id": "A124",
-            "subject": "Liquid spill warranty vs return window",
-            "body": (
-                "I spilled coffee on my USB-C dock (order A124) 2 days after delivery. "
-                "Is water damage covered under warranty, or can I return it for a free replacement?"
-            ),
-        },
-    ]
-
-    comparison = []
-    for ticket in tricky_tickets:
-        print(f"\n--- Comparing {ticket['ticket_id']}: {ticket['subject']} ---")
-        row = {"ticket_id": ticket["ticket_id"], "subject": ticket["subject"]}
-        for k in (1, 3):
-            set_forced_top_k(k)
-            res = triage_ticket(ticket, max_rounds=MAX_TOOL_ROUNDS, silent=True)
-            row[f"top_k_{k}"] = {
-                "retrieved_chunks": res["retrieved_chunks"],
-                "draft_reply": res["draft_reply"],
-            }
-            print(f"\n  [top_k={k}] Retrieved Chunks: {res['retrieved_chunks']}")
-            print(f"  [top_k={k}] Reply:\n{res['draft_reply']}")
-        comparison.append(row)
-
-    set_forced_top_k(None)
-    with open("top_k_comparison.json", "w", encoding="utf-8") as f:
-        json.dump(comparison, f, indent=2)
-    print("\nSaved top_k comparison report -> top_k_comparison.json")
-
-
-def main():
-    start_time = time.perf_counter()
-
-    # Step 1: Build or load cached policy vector index
-    index_stats = load_or_build_index(verbose=True)
-
-    # Step 2: Run full ticket batch
-    with open("tickets.json", "r", encoding="utf-8") as f:
-        tickets = json.load(f)
-
-    results = []
-    with ThreadPoolExecutor(max_workers=MAX_WORKERS) as executor:
-        futures = [
-            executor.submit(triage_ticket, ticket, MAX_TOOL_ROUNDS)
-            for ticket in tickets
-        ]
-        for future in as_completed(futures):
-            results.append(future.result())
-
-    results.sort(key=lambda r: r["ticket_id"])
-
-    with open("triage_results.json", "w", encoding="utf-8") as f:
-        json.dump(results, f, indent=2)
-
-    elapsed = time.perf_counter() - start_time
-    total = len(results)
-    rag_count = sum(1 for r in results if r["used_rag"])
-    escalated_count = sum(1 for r in results if r["escalated"])
-    multi_tool_count = sum(1 for r in results if r["unique_tools_count"] >= 2)
-    categories = {}
-    for r in results:
-        cat = r["category"]
-        categories[cat] = categories.get(cat, 0) + 1
-
-    print("\n" + "=" * 78)
-    print("WEEK 3 POLICY-GROUNDED TRIAGE SUMMARY REPORT")
-    print("=" * 78)
-    print(f"RAG Vector Index        : {index_stats['total_chunks']} chunks ({index_stats['cache_hits']} cached, {index_stats['newly_embedded']} embedded)")
-    print(f"Total Tickets Processed : {total}")
-    print(f"Tickets Using RAG Tool  : {rag_count}/{total}")
-    print(f"Multi-Tool Tickets (2+) : {multi_tool_count}/{total}")
-    print(f"Escalated to Human      : {escalated_count}/{total} ({(escalated_count / total) * 100:.1f}%)")
-    print(f"Category Breakdown      : {json.dumps(categories)}")
-    print(f"Batch Execution Time    : {elapsed:.1f}s (concurrency={MAX_WORKERS})")
-    print("Saved detailed results  : triage_results.json")
-
-    # Step 3: Stretch goal sensitivity test
-    run_top_k_sensitivity_test()
+    log_triage_request(result_payload)
+    return result_payload
 
 
 if __name__ == "__main__":
-    main()
+    load_or_build_index(verbose=True)
+    with open("tickets.json", "r", encoding="utf-8") as f:
+        tickets = json.load(f)
+    for t in tickets[:3]:
+        triage_ticket(t)

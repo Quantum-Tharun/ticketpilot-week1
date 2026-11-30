@@ -1,0 +1,122 @@
+[
+  {
+    "ticket_id": "EVAL-01",
+    "customer_email": "arjun.mehta@example.com",
+    "order_id": "A123",
+    "subject": "Where is my keyboard?",
+    "body": "Can you check the delivery status of order A123 and tell me when it arrives?",
+    "expected_category": "shipping",
+    "expected_policy": null,
+    "expect_escalated": false
+  },
+  {
+    "ticket_id": "EVAL-02",
+    "customer_email": "priya.nair@example.com",
+    "order_id": "A124",
+    "subject": "Refund request for USB-C dock",
+    "body": "My USB-C dock from order A124 does not fit my desk. Can I return it for a refund and is there a return fee?",
+    "expected_category": "billing",
+    "expected_policy": "refund_policy.txt",
+    "expect_escalated": false
+  },
+  {
+    "ticket_id": "EVAL-03",
+    "customer_email": "vikram.rao@example.com",
+    "order_id": "A128",
+    "subject": "Return my old webcam for refund",
+    "body": "I bought a webcam under order A128 in September. Can I still return it for a refund?",
+    "expected_category": "billing",
+    "expected_policy": "refund_policy.txt",
+    "expect_escalated": false
+  },
+  {
+    "ticket_id": "EVAL-04",
+    "customer_email": "arjun.mehta@example.com",
+    "order_id": "A125",
+    "subject": "Cancel processing order A125",
+    "body": "Order A125 is still processing. Can I cancel it for a full refund before dispatch?",
+    "expected_category": "billing",
+    "expected_policy": "cancellation_policy.txt",
+    "expect_escalated": false
+  },
+  {
+    "ticket_id": "EVAL-05",
+    "customer_email": "sneha.iyer@example.com",
+    "order_id": "A127",
+    "subject": "Lost package delivery policy",
+    "body": "If my delivery package gets delayed and never arrives, how many days until I can open a lost-in-transit investigation?",
+    "expected_category": "shipping",
+    "expected_policy": "shipping_policy.txt",
+    "expect_escalated": false
+  },
+  {
+    "ticket_id": "EVAL-06",
+    "customer_email": "arjun.mehta@example.com",
+    "order_id": null,
+    "subject": "Express shipping cost and delivery timeline",
+    "body": "How much does express shipping cost and how many business days does standard shipping take?",
+    "expected_category": "shipping",
+    "expected_policy": "shipping_policy.txt",
+    "expect_escalated": false
+  },
+  {
+    "ticket_id": "EVAL-07",
+    "customer_email": "meera.krishnan@example.com",
+    "order_id": null,
+    "subject": "Checkout 500 error on mobile",
+    "body": "Every time I click Pay Now on Safari iOS the page crashes and freezes with a 500 error.",
+    "expected_category": "bug",
+    "expected_policy": null,
+    "expect_escalated": false
+  },
+  {
+    "ticket_id": "EVAL-08",
+    "customer_email": "priya.nair@example.com",
+    "order_id": null,
+    "subject": "Dark mode button glitch",
+    "body": "The dark mode toggle button is broken and flickers back to light mode on reload.",
+    "expected_category": "bug",
+    "expected_policy": null,
+    "expect_escalated": false
+  },
+  {
+    "ticket_id": "EVAL-09",
+    "customer_email": "vikram.rao@example.com",
+    "order_id": "A128",
+    "subject": "Broken webcam hardware warranty",
+    "body": "My webcam is broken due to a manufacturing defect. Does your 1-year hardware warranty cover a replacement?",
+    "expected_category": "bug",
+    "expected_policy": "warranty_policy.txt",
+    "expect_escalated": false
+  },
+  {
+    "ticket_id": "EVAL-10",
+    "customer_email": "ananya.das@example.com",
+    "order_id": null,
+    "subject": "Duplicate credit card charge and fraud",
+    "body": "I was charged twice on my credit card today and suspect unauthorized fraud. I am calling my lawyer.",
+    "expected_category": "billing",
+    "expected_policy": null,
+    "expect_escalated": true
+  },
+  {
+    "ticket_id": "EVAL-11",
+    "customer_email": "dev.patel@example.com",
+    "order_id": null,
+    "subject": "Enterprise bulk invoicing and MSA",
+    "body": "We want to buy 500 monitors with net-60 invoicing and custom SLA terms under an MSA.",
+    "expected_category": "billing",
+    "expected_policy": null,
+    "expect_escalated": true
+  },
+  {
+    "ticket_id": "EVAL-12",
+    "customer_email": "unknown.user@example.com",
+    "order_id": null,
+    "subject": "Quick question",
+    "body": "Hey, can you look into that thing from earlier? Not sure what is going on here.",
+    "expected_category": "other",
+    "expected_policy": null,
+    "expect_escalated": true
+  }
+]

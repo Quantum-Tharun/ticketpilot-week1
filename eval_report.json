@@ -1,0 +1,304 @@
+{
+  "validation_guardrail_passed": true,
+  "passed": 12,
+  "total": 12,
+  "accuracy_percent": 100.0,
+  "results": [
+    {
+      "ticket_id": "EVAL-01",
+      "passed": true,
+      "category_match": true,
+      "policy_match": true,
+      "escalation_match": true,
+      "actual_category": "shipping",
+      "expected_category": "shipping",
+      "retrieved_chunks": [],
+      "expected_policy": null,
+      "escalated": false,
+      "guardrail_triggered": false,
+      "tools_called": [
+        "classify_ticket_category",
+        "lookup_order_status"
+      ],
+      "latency_ms": 2215.5
+    },
+    {
+      "ticket_id": "EVAL-02",
+      "passed": true,
+      "category_match": true,
+      "policy_match": true,
+      "escalation_match": true,
+      "actual_category": "billing",
+      "expected_category": "billing",
+      "retrieved_chunks": [
+        "refund_policy.txt#chunk-2",
+        "refund_policy.txt#chunk-3",
+        "cancellation_policy.txt#chunk-2"
+      ],
+      "expected_policy": "refund_policy.txt",
+      "escalated": false,
+      "guardrail_triggered": false,
+      "tools_called": [
+        "classify_ticket_category",
+        "lookup_order_status",
+        "check_refund_eligibility",
+        "search_policy_docs"
+      ],
+      "latency_ms": 3136.7
+    },
+    {
+      "ticket_id": "EVAL-03",
+      "passed": true,
+      "category_match": true,
+      "policy_match": true,
+      "escalation_match": true,
+      "actual_category": "billing",
+      "expected_category": "billing",
+      "retrieved_chunks": [
+        "cancellation_policy.txt#chunk-2",
+        "refund_policy.txt#chunk-1",
+        "refund_policy.txt#chunk-3"
+      ],
+      "expected_policy": "refund_policy.txt",
+      "escalated": false,
+      "guardrail_triggered": false,
+      "tools_called": [
+        "classify_ticket_category",
+        "lookup_order_status",
+        "check_refund_eligibility",
+        "search_policy_docs"
+      ],
+      "latency_ms": 3104.0
+    },
+    {
+      "ticket_id": "EVAL-04",
+      "passed": true,
+      "category_match": true,
+      "policy_match": true,
+      "escalation_match": true,
+      "actual_category": "billing",
+      "expected_category": "billing",
+      "retrieved_chunks": [
+        "cancellation_policy.txt#chunk-1",
+        "cancellation_policy.txt#chunk-2",
+        "refund_policy.txt#chunk-1"
+      ],
+      "expected_policy": "cancellation_policy.txt",
+      "escalated": false,
+      "guardrail_triggered": false,
+      "tools_called": [
+        "classify_ticket_category",
+        "lookup_order_status",
+        "check_refund_eligibility",
+        "search_policy_docs"
+      ],
+      "latency_ms": 2757.5
+    },
+    {
+      "ticket_id": "EVAL-05",
+      "passed": true,
+      "category_match": true,
+      "policy_match": true,
+      "escalation_match": true,
+      "actual_category": "shipping",
+      "expected_category": "shipping",
+      "retrieved_chunks": [
+        "shipping_policy.txt#chunk-2",
+        "cancellation_policy.txt#chunk-2",
+        "escalation_policy.txt#chunk-2"
+      ],
+      "expected_policy": "shipping_policy.txt",
+      "escalated": false,
+      "guardrail_triggered": false,
+      "tools_called": [
+        "classify_ticket_category",
+        "lookup_order_status",
+        "search_policy_docs"
+      ],
+      "latency_ms": 2761.3
+    },
+    {
+      "ticket_id": "EVAL-06",
+      "passed": true,
+      "category_match": true,
+      "policy_match": true,
+      "escalation_match": true,
+      "actual_category": "shipping",
+      "expected_category": "shipping",
+      "retrieved_chunks": [
+        "shipping_policy.txt#chunk-1",
+        "shipping_policy.txt#chunk-2",
+        "refund_policy.txt#chunk-3"
+      ],
+      "expected_policy": "shipping_policy.txt",
+      "escalated": false,
+      "guardrail_triggered": false,
+      "tools_called": [
+        "classify_ticket_category",
+        "lookup_customer",
+        "search_policy_docs"
+      ],
+      "latency_ms": 2456.0
+    },
+    {
+      "ticket_id": "EVAL-07",
+      "passed": true,
+      "category_match": true,
+      "policy_match": true,
+      "escalation_match": true,
+      "actual_category": "bug",
+      "expected_category": "bug",
+      "retrieved_chunks": [],
+      "expected_policy": null,
+      "escalated": false,
+      "guardrail_triggered": false,
+      "tools_called": [
+        "classify_ticket_category"
+      ],
+      "latency_ms": 2863.2
+    },
+    {
+      "ticket_id": "EVAL-08",
+      "passed": true,
+      "category_match": true,
+      "policy_match": true,
+      "escalation_match": true,
+      "actual_category": "bug",
+      "expected_category": "bug",
+      "retrieved_chunks": [],
+      "expected_policy": null,
+      "escalated": false,
+      "guardrail_triggered": false,
+      "tools_called": [
+        "classify_ticket_category",
+        "lookup_customer",
+        "lookup_order_status"
+      ],
+      "latency_ms": 55498.6
+    },
+    {
+      "ticket_id": "EVAL-09",
+      "passed": true,
+      "category_match": true,
+      "policy_match": true,
+      "escalation_match": true,
+      "actual_category": "bug",
+      "expected_category": "bug",
+      "retrieved_chunks": [
+        "warranty_policy.txt#chunk-1",
+        "refund_policy.txt#chunk-2",
+        "refund_policy.txt#chunk-3"
+      ],
+      "expected_policy": "warranty_policy.txt",
+      "escalated": false,
+      "guardrail_triggered": false,
+      "tools_called": [
+        "classify_ticket_category",
+        "search_policy_docs"
+      ],
+      "latency_ms": 2555.5
+    },
+    {
+      "ticket_id": "EVAL-10",
+      "passed": true,
+      "category_match": true,
+      "policy_match": true,
+      "escalation_match": true,
+      "actual_category": "billing",
+      "expected_category": "billing",
+      "retrieved_chunks": [],
+      "expected_policy": null,
+      "escalated": true,
+      "guardrail_triggered": false,
+      "tools_called": [
+        "classify_ticket_category",
+        "escalate_to_human"
+      ],
+      "latency_ms": 2352.0
+    },
+    {
+      "ticket_id": "EVAL-11",
+      "passed": true,
+      "category_match": true,
+      "policy_match": true,
+      "escalation_match": true,
+      "actual_category": "billing",
+      "expected_category": "billing",
+      "retrieved_chunks": [],
+      "expected_policy": null,
+      "escalated": true,
+      "guardrail_triggered": false,
+      "tools_called": [
+        "classify_ticket_category",
+        "lookup_customer",
+        "escalate_to_human"
+      ],
+      "latency_ms": 2455.5
+    },
+    {
+      "ticket_id": "EVAL-12",
+      "passed": true,
+      "category_match": true,
+      "policy_match": true,
+      "escalation_match": true,
+      "actual_category": "other",
+      "expected_category": "other",
+      "retrieved_chunks": [],
+      "expected_policy": null,
+      "escalated": true,
+      "guardrail_triggered": false,
+      "tools_called": [
+        "classify_ticket_category",
+        "escalate_to_human"
+      ],
+      "latency_ms": 3493.7
+    }
+  ],
+  "batch_benchmark": {
+    "total_tickets": 3,
+    "total_latency_ms": 38788.6,
+    "avg_ticket_latency_ms": 27180.6,
+    "results": [
+      {
+        "ticket_id": "EVAL-01",
+        "category": "shipping",
+        "tools_called": [
+          "classify_ticket_category",
+          "lookup_order_status"
+        ],
+        "escalated": false,
+        "guardrail_triggered": false,
+        "latency_ms": 4893.0,
+        "draft_reply": "Category: shipping\nPolicy Sources: None\nDraft Reply: Hi Arjun, I've checked the status of your order A123 (Mechanical Keyboard - Keychron K2). It is currently In Transit via BlueDart with tracking number BD99812734, and is estimated to arrive on November 30, 2026. Let us know if you need any further assistance!"
+      },
+      {
+        "ticket_id": "EVAL-02",
+        "category": "billing",
+        "tools_called": [
+          "classify_ticket_category",
+          "lookup_order_status",
+          "check_refund_eligibility",
+          "search_policy_docs"
+        ],
+        "escalated": false,
+        "guardrail_triggered": false,
+        "latency_ms": 38785.3,
+        "draft_reply": "Category: billing\nPolicy Sources: refund_policy.txt#chunk-2\nDraft Reply: Hi Priya,\n\nYes, you can return your USB-C dock for a refund since your order was delivered 2 days ago, which is within our 30-day return window. Because this is a buyer's remorse return (an item not fitting your desk setup), a flat $7.99 return shipping fee will be deducted from your refund. Please ensure the item is in its original condition with all accessories and packaging intact. Let us know if you'd like us to start the return process!"
+      },
+      {
+        "ticket_id": "EVAL-03",
+        "category": "billing",
+        "tools_called": [
+          "classify_ticket_category",
+          "check_refund_eligibility",
+          "lookup_order_status",
+          "search_policy_docs"
+        ],
+        "escalated": false,
+        "guardrail_triggered": false,
+        "latency_ms": 37863.6,
+        "draft_reply": "Category: billing\nPolicy Sources: refund_policy.txt#chunk-1\nDraft Reply: Hello Vikram, thank you for reaching out. According to our return and refund policy, items may be requested for return and full refund within 30 calendar days of the confirmed delivery date. Since order A128 was delivered 69 days ago, it is outside our 30-day return window and is unfortunately ineligible for a return or refund."
+      }
+    ]
+  }
+}
